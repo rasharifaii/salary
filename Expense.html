@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Green Expense Tracker</title>
+    <link rel="stylesheet" href="Expense.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+    <div class="card">
+        <h1>💸 Expense Tracker</h1>
+
+        <!-- Toggle Light / Dark -->
+        <div class="toggle">
+            <button id="mode">🌙</button>
+        </div>
+
+        <!-- Expense Form -->
+        <form id="form">
+            <input id="name" placeholder="I paid for..." required>
+            <input id="categories" placeholder="category" required>
+            <input id="amount" type="number" placeholder="Amount" required>
+            <select id="currency">
+                <option value="$">USD $</option>
+                <option value="L.L.">L.L.</option>
+            </select>
+
+
+            <button class="add">Add Expense</button>
+        </form>
+
+        <!-- Expense List -->
+        <div class="list" id="list"></div>
+
+        <!-- Total -->
+        <div class="total">
+            Total: $<span id="total">0</span>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-box">
+            <canvas id="expenseChart"></canvas>
+        </div>
+    </div>
+
+    <!-- JS -->
+    <script>
+        const body = document.body;
+        const modeBtn = document.getElementById("mode");
+
+        // ===== Toggle Light / Dark =====
+        if (localStorage.getItem("dark") === "true") {
+            body.classList.add("dark");
+            modeBtn.textContent = "☀️";
+        }
+
+        modeBtn.onclick = () => {
+            body.classList.toggle("dark");
+            const isDark = body.classList.contains("dark");
+            localStorage.setItem("dark", isDark);
+            modeBtn.textContent = isDark ? "☀️" : "🌙";
+        };
+
+        // ===== Expense Tracker =====
+        const form = document.getElementById("form");
+        const list = document.getElementById("list");
+        const totalEl = document.getElementById("total");
+
+        // ربط المتغيرات مع الـ HTML
+        const nameInput = document.getElementById("name");
+        const categoryInput = document.getElementById("categories");
+        const amountInput = document.getElementById("amount");
+        const currencyInput = document.getElementById("currency"); // جديد
+
+        let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+
+        function render() {
+            list.innerHTML = "";
+            let totalUSD = 0;
+            let totalLL = 0;
+
+            expenses.forEach((e, i) => {
+                if (e.currency === "$") totalUSD += e.amount;
+                else if (e.currency === "L.L.") totalLL += e.amount;
+
+                list.innerHTML += `
+        <div class="item">
+            <div>
+                <strong>${e.name}</strong><br>
+                <small>${e.category}</small>
+            </div>
+            <div>
+                ${e.amount} ${e.currency}
+                <span class="delete" onclick="remove(${i})">✖</span>
+            </div>
+        </div>
+        `;
+            });
+
+            totalEl.textContent = `${totalUSD} $ | ${totalLL} L.L.`;
+            localStorage.setItem("expenses", JSON.stringify(expenses));
+
+            updateChart();
+        }
+
+        function remove(i) {
+            expenses.splice(i, 1);
+            render();
+        }
+
+        form.onsubmit = e => {
+            e.preventDefault();
+            expenses.push({
+                name: nameInput.value,
+                amount: +amountInput.value,
+                category: categoryInput.value,
+                currency: currencyInput.value // حفظ العملة
+            });
+            form.reset();
+            render();
+        };
+
+        // ===== Chart.js =====
+        let chart;
+
+        function updateChart() {
+            // مجموعة الفئات لكل عملة
+            const categoriesUSD = {};
+            const categoriesLL = {};
+
+            expenses.forEach(e => {
+                if (e.currency === "$") {
+                    categoriesUSD[e.category] = (categoriesUSD[e.category] || 0) + e.amount;
+                } else if (e.currency === "L.L.") {
+                    categoriesLL[e.category] = (categoriesLL[e.category] || 0) + e.amount;
+                }
+            });
+
+            // دمج الفئات مع إضافة العملة للاسم
+            const labels = [
+                ...Object.keys(categoriesUSD).map(c => c + " $"),
+                ...Object.keys(categoriesLL).map(c => c + " L.L.")
+            ];
+            const dataValues = [
+                ...Object.values(categoriesUSD),
+                ...Object.values(categoriesLL)
+            ];
+
+            const data = {
+                labels: labels,
+                datasets: [{
+                    data: dataValues,
+                    backgroundColor: [
+                        "#22c55e",
+                        "#4ade80",
+                        "#86efac",
+                        "#16a34a",
+                        "#065f46",
+                        "#f59e0b",
+                        "#fcd34d",
+                        "#f97316",
+                        "#ea580c"
+                    ]
+                }]
+            };
+
+            if (chart) chart.destroy();
+
+            chart = new Chart(document.getElementById("expenseChart"), {
+                type: "doughnut",
+                data,
+                options: {
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: body.classList.contains("dark") ? "#d1fae5" : "#064e3b"
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // أول تشغيل
+        render();
+
+
+    </script>
+</body>
+
+</html>
